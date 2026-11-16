@@ -2,6 +2,7 @@ import { DateTime } from "luxon"
 import type { Account } from "@/store/accounts"
 import { describe, expect, it } from "vitest"
 import {
+    forecastCalendarStart,
     forecastOccurrences,
     forecastWeekStart,
     groupForecastByWeek,
@@ -83,6 +84,30 @@ describe("forecastOccurrences", () => {
         ])
         expect(weeks[1].start).toBe("2026-01-08")
         expect(weeks[1].total).toBe(-30)
+    })
+})
+
+describe("forecastCalendarStart", () => {
+    it("starts at the Thursday pay-week containing the month's first day", () => {
+        expect(
+            forecastCalendarStart(DateTime.fromISO("2026-02-15")).toISODate()
+        ).toBe("2026-01-29")
+    })
+
+    it("keeps earlier obligations in the month's first displayed pay week", () => {
+        const calendarStart = forecastCalendarStart(
+            DateTime.fromISO("2026-02-15")
+        )
+        const weeks = groupForecastByWeek(
+            forecastOccurrences(
+                [scheduledAccount("2026-01-29", 1, -10000)],
+                calendarStart,
+                DateTime.fromISO("2026-02-01")
+            )
+        )
+
+        expect(weeks[0].start).toBe("2026-01-29")
+        expect(weeks[0].total).toBe(-100)
     })
 })
 

@@ -304,6 +304,7 @@ import { useAccountsStore } from "@/store/accounts"
 import { DateTime } from "luxon"
 import { computed, onMounted, ref, watch } from "vue"
 import {
+    forecastCalendarStart,
     forecastOccurrences,
     forecastWeekStart,
     groupForecastByWeek,
@@ -324,6 +325,7 @@ const incomeWeekday = ref<ForecastWeekday>(3)
 const incomeSettingsReady = ref(false)
 const incomeSettingsError = ref("")
 const start = DateTime.now().startOf("day")
+const calendarStart = forecastCalendarStart(start)
 const end = ref(start.plus({ years: 1 }))
 const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 const incomeWeekdays: { label: string; value: ForecastWeekday }[] = [
@@ -370,6 +372,25 @@ const weeksByStart = computed(
     () => new Map(weeks.value.map((week) => [week.start, week]))
 )
 
+const calendarWeeksByStart = computed(
+    () =>
+        new Map(
+            groupForecastByWeek([
+                ...forecastOccurrences(
+                    accounts.values,
+                    calendarStart,
+                    end.value
+                ),
+                ...weeklyIncomeOccurrences(
+                    weeklyIncomeAmount.value,
+                    incomeWeekday.value,
+                    calendarStart,
+                    end.value
+                ),
+            ]).map((week) => [week.start, week])
+        )
+)
+
 const calendarMonths = computed(() => {
     const firstMonth = start.startOf("month")
 
@@ -409,7 +430,7 @@ const calendarWeeks = computed(() => {
         )
     )
     return [...starts].flatMap((weekStart) => {
-        const week = weeksByStart.value.get(weekStart)
+        const week = calendarWeeksByStart.value.get(weekStart)
         return week ? [week] : []
     })
 })
@@ -423,7 +444,7 @@ const selectedWeek = computed(() =>
 )
 
 function weekForDay(day: { weekStart: string }) {
-    return weeksByStart.value.get(day.weekStart)
+    return calendarWeeksByStart.value.get(day.weekStart)
 }
 
 function dayStyle(day: { weekStart: string }) {

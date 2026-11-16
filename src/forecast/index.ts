@@ -56,6 +56,12 @@ export function forecastOccurrences(
     )
 }
 
+export function forecastCalendarStart(month: DateTime): DateTime {
+    const firstDay = month.startOf("month")
+    const daysSinceThursday = (firstDay.weekday - 4 + 7) % 7
+    return firstDay.minus({ days: daysSinceThursday })
+}
+
 export function weeklyIncomeOccurrences(
     amount: number,
     weekday: ForecastWeekday,
