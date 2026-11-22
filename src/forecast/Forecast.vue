@@ -153,6 +153,7 @@
                                 :class="{
                                     'forecast-day-active':
                                         hoveredDate === day.date,
+                                    'forecast-day-today': day.date === today,
                                 }"
                                 :style="dayStyle(day)"
                                 @mouseenter="hoveredDate = day.date"
@@ -163,6 +164,9 @@
                                     type="button"
                                     :disabled="!weekForDay(day)"
                                     :aria-label="dayLabel(day)"
+                                    :aria-current="
+                                        day.date === today ? 'date' : undefined
+                                    "
                                     @focus="hoveredDate = day.date"
                                     @blur="hoveredDate = null"
                                     @click="selectDay(day)"
@@ -325,6 +329,7 @@ const incomeWeekday = ref<ForecastWeekday>(3)
 const incomeSettingsReady = ref(false)
 const incomeSettingsError = ref("")
 const start = DateTime.now().startOf("day")
+const today = start.toISODate()
 const calendarStart = forecastCalendarStart(start)
 const end = ref(start.plus({ years: 1 }))
 const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
@@ -470,11 +475,15 @@ function dayStyle(day: { weekStart: string }) {
 
 function dayLabel(day: { date: string; weekStart: string }) {
     const week = weekForDay(day)
+    const date =
+        day.date === today
+            ? `Today, ${formatDate(day.date)}`
+            : formatDate(day.date)
     return week
-        ? `${formatDate(day.date)}. Week of ${formatDate(
-              week.start
-          )}: ${dollars(week.total)}. Select for payment details.`
-        : formatDate(day.date)
+        ? `${date}. Week of ${formatDate(week.start)}: ${dollars(
+              week.total
+          )}. Select for payment details.`
+        : date
 }
 
 function compactDollars(amount: number) {
@@ -684,6 +693,15 @@ onMounted(async () => {
 .forecast-day-active {
     z-index: 10;
     border-color: var(--color-border-hover);
+}
+
+.forecast-day-today {
+    border-color: var(--color-border-hover);
+    box-shadow: 0 0 0 2px #3b82f6;
+}
+
+.forecast-day-today .forecast-day-button > span:first-child {
+    font-weight: 700;
 }
 
 .forecast-day-button {
