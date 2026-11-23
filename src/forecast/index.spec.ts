@@ -1,7 +1,9 @@
+import type { BatchUpdateWithAccounts } from "@/store/batchUpdates"
 import { DateTime } from "luxon"
 import type { Account } from "@/store/accounts"
 import { describe, expect, it } from "vitest"
 import {
+    completedOccurrences,
     forecastCalendarStart,
     forecastOccurrences,
     forecastWeekStart,
@@ -165,5 +167,21 @@ describe("weeklyIncomeOccurrences", () => {
                 DateTime.fromISO("2026-01-21")
             )
         ).toEqual([])
+    })
+})
+
+describe("completedOccurrences", () => {
+    it("keeps done updates and ignores pending ones", () => {
+        const update = (id: number, done_at: string | null) =>
+            ({
+                id,
+                date: "2026-11-19",
+                done_at,
+                accounts: [{ id: 1, name: "Rent", pivot: { amount: -5000 } }],
+            } as unknown as BatchUpdateWithAccounts)
+
+        expect(
+            completedOccurrences([update(1, "2026-11-19"), update(2, null)])
+        ).toHaveLength(1)
     })
 })

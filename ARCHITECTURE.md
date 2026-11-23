@@ -19,3 +19,4 @@ The frontend reads account updates from the accounts API. The API loads unfinish
 
 - Forecast > scheduled occurrences and paycheck-week totals > payments, extra funds > `src/forecast/index.ts:forecastOccurrences`, `src/forecast/Forecast.vue:calendarWeeksByStart`
 - Forecast > calendar pay-week boundary > displayed month start > `src/forecast/index.ts:forecastCalendarStart`
+- Forecast > calendar totals keep completed updates (fetched from `/api/batch-updates`) so a pay week's number doesn't shrink as payments are processed > `src/forecast/index.ts:completedOccurrences`, `src/forecast/Forecast.vue:loadCompletedUpdates`

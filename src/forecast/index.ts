@@ -1,5 +1,6 @@
 import { toDateTime } from "@/core/utilities/datetime"
 import type { Account } from "@/store/accounts"
+import type { BatchUpdateWithAccounts } from "@/store/batchUpdates"
 import { DateTime } from "luxon"
 
 export type ForecastOccurrence = {
@@ -54,6 +55,24 @@ export function forecastOccurrences(
             left.date.localeCompare(right.date) ||
             left.name.localeCompare(right.name)
     )
+}
+
+// Completed updates are one-off (their recurrence is a separate row), so each
+// counts once. Keeping them in the totals stops a pay week's number from
+// shrinking as its payments get processed.
+export function completedOccurrences(
+    updates: BatchUpdateWithAccounts[]
+): ForecastOccurrence[] {
+    return updates
+        .filter((update) => update.done_at)
+        .flatMap((update) =>
+            update.accounts.map((account) => ({
+                id: `done-${update.id}-${account.id}`,
+                date: update.date,
+                name: account.name,
+                amount: account.pivot.amount / 100,
+            }))
+        )
 }
 
 export function forecastCalendarStart(month: DateTime): DateTime {

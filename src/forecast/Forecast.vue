@@ -124,6 +124,14 @@
                     Green weeks add money. Red weeks spend money. Stronger color
                     means a larger weekly total. Tap a day for details.
                 </p>
+                <p
+                    v-if="completedUpdatesError"
+                    class="mb-3 text-sm text-red-600"
+                    role="status"
+                >
+                    Couldn't load completed payments, so some week totals may be
+                    missing payments that were already made.
+                </p>
                 <div
                     v-for="month in calendarMonths"
                     :key="month.start"
@@ -149,7 +157,7 @@
                             ></div>
                             <div
                                 v-else
-                                class="forecast-day rounded-md border"
+                                class="forecast-day relative rounded-md border"
                                 :class="{
                                     'forecast-day-active':
                                         hoveredDate === day.date,
@@ -305,9 +313,15 @@
 import { dollars } from "@/core/utilities/currency"
 import { useAuth } from "@/core/users/auth"
 import { useAccountsStore } from "@/store/accounts"
+import type {
+    BatchUpdatesPaginator,
+    BatchUpdateWithAccounts,
+} from "@/store/batchUpdates"
+import axios from "axios"
 import { DateTime } from "luxon"
 import { computed, onMounted, ref, watch } from "vue"
 import {
+    completedOccurrences,
     forecastCalendarStart,
     forecastOccurrences,
     forecastWeekStart,
@@ -322,6 +336,8 @@ const loading = ref(true)
 const loadError = ref(false)
 const view = ref<"list" | "calendar">("list")
 const monthCount = ref(3)
+const completedUpdates = ref<BatchUpdateWithAccounts[]>([])
+const completedUpdatesError = ref(false)
 const hoveredDate = ref<string | null>(null)
 const selectedWeekStart = ref<string | null>(null)
 const weeklyIncomeInput = ref<number | string>("")
@@ -329,7 +345,7 @@ const incomeWeekday = ref<ForecastWeekday>(3)
 const incomeSettingsReady = ref(false)
 const incomeSettingsError = ref("")
 const start = DateTime.now().startOf("day")
-const today = start.toISODate()
+const today = toISODate(start)
 const calendarStart = forecastCalendarStart(start)
 const end = ref(start.plus({ years: 1 }))
 const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
@@ -386,6 +402,7 @@ const calendarWeeksByStart = computed(
                     calendarStart,
                     end.value
                 ),
+                ...completedOccurrences(completedUpdates.value),
                 ...weeklyIncomeOccurrences(
                     weeklyIncomeAmount.value,
                     incomeWeekday.value,
@@ -592,6 +609,38 @@ watch([weeklyIncomeInput, incomeWeekday], () => {
     }
 })
 
+// Fetch through the forecast end, not just today: a payment processed before
+// its scheduled date is no longer pending but still belongs to that week.
+// On failure the calendar still works from pending updates alone.
+async function loadCompletedUpdates() {
+    try {
+        completedUpdates.value = await fetchCompletedUpdates()
+    } catch (error) {
+        completedUpdatesError.value = true
+        console.error(error)
+    }
+}
+
+async function fetchCompletedUpdates() {
+    const dateRange = JSON.stringify([
+        toISODate(calendarStart),
+        toISODate(end.value),
+    ])
+    const updates: BatchUpdateWithAccounts[] = []
+    let page = 1
+    let lastPage = 1
+    do {
+        const { data } = await axios.get<BatchUpdatesPaginator>(
+            "/api/batch-updates",
+            { params: { date_range: dateRange, page } }
+        )
+        updates.push(...data.data)
+        lastPage = data.last_page
+        page++
+    } while (page <= lastPage)
+    return updates
+}
+
 onMounted(async () => {
     if (!auth.authenticated) {
         loading.value = false
@@ -601,7 +650,7 @@ onMounted(async () => {
     loadIncomeSettings()
 
     try {
-        await accounts.fetchData()
+        await Promise.all([accounts.fetchData(), loadCompletedUpdates()])
     } catch (error) {
         loadError.value = true
         throw error
