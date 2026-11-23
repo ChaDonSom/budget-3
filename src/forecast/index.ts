@@ -148,3 +148,25 @@ export function forecastWeekStart(date: string): string {
     if (!start) throw new Error("Could not format forecast week start.")
     return start
 }
+
+// Pay is money coming in; obligations are money going out (as a positive
+// number). Pay - obligations = the week's extra, which equals week.total.
+export function weekSubtotals(week: ForecastWeek) {
+    let pay = 0
+    let obligations = 0
+    for (const occurrence of week.occurrences) {
+        if (occurrence.amount >= 0) pay += occurrence.amount
+        else obligations -= occurrence.amount
+    }
+    return { pay, obligations }
+}
+
+export function formatForecastDate(date: string): string {
+    return DateTime.fromISO(date).toLocaleString(DateTime.DATE_MED)
+}
+
+export function forecastISODate(date: DateTime): string {
+    const value = date.toISODate()
+    if (!value) throw new Error("Could not format forecast date.")
+    return value
+}

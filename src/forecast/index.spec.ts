@@ -4,6 +4,7 @@ import type { Account } from "@/store/accounts"
 import { describe, expect, it } from "vitest"
 import {
     completedOccurrences,
+    weekSubtotals,
     forecastCalendarStart,
     forecastOccurrences,
     forecastWeekStart,
@@ -183,5 +184,16 @@ describe("completedOccurrences", () => {
         expect(
             completedOccurrences([update(1, "2026-11-19"), update(2, null)])
         ).toHaveLength(1)
+    })
+})
+
+describe("weekSubtotals", () => {
+    it("splits a week into pay and obligations that net to the total", () => {
+        const [week] = groupForecastByWeek([
+            { id: "a", date: "2026-11-19", name: "Pay", amount: 900 },
+            { id: "b", date: "2026-11-20", name: "Rent", amount: -600 },
+        ])
+        const { pay, obligations } = weekSubtotals(week)
+        expect(pay - obligations).toBe(week.total)
     })
 })

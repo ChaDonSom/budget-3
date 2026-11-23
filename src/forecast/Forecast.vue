@@ -101,29 +101,19 @@
                         class="forecast-button rounded-lg border px-3 py-2"
                         :aria-pressed="monthCount === months"
                         type="button"
-                        @click="setMonthCount(months)"
+                        @click="monthCount = months"
                     >
                         {{ months }} mo
                     </button>
                 </div>
             </div>
 
-            <p
-                v-if="view === 'calendar' && !calendarWeeks.length"
-                class="py-4 text-center"
-            >
-                No forecast activity in this period.
-            </p>
-
-            <section
+            <ForecastCalendar
                 v-if="view === 'calendar'"
-                class="mb-6"
-                aria-label="Forecast calendar"
+                :start="start"
+                :month-count="monthCount"
+                :weeks-by-start="calendarWeeksByStart"
             >
-                <p class="mb-3 text-sm text-gray-600">
-                    Green weeks add money. Red weeks spend money. Stronger color
-                    means a larger weekly total. Tap a day for details.
-                </p>
                 <p
                     v-if="completedUpdatesError"
                     class="mb-3 text-sm text-red-600"
@@ -132,132 +122,7 @@
                     Couldn't load completed payments, so some week totals may be
                     missing payments that were already made.
                 </p>
-                <div
-                    v-for="month in calendarMonths"
-                    :key="month.start"
-                    class="forecast-month mb-6 rounded-lg border p-3"
-                >
-                    <h2 class="mb-3 text-center text-lg font-medium">
-                        {{ month.label }}
-                    </h2>
-                    <div class="forecast-calendar-grid forecast-weekdays">
-                        <span v-for="day in weekdays" :key="day">{{
-                            day
-                        }}</span>
-                    </div>
-                    <div class="forecast-calendar-grid">
-                        <template
-                            v-for="(day, index) in month.days"
-                            :key="day?.date ?? `${month.start}-empty-${index}`"
-                        >
-                            <div
-                                v-if="!day"
-                                class="forecast-empty-day"
-                                aria-hidden="true"
-                            ></div>
-                            <div
-                                v-else
-                                class="forecast-day relative rounded-md border"
-                                :class="{
-                                    'forecast-day-active':
-                                        hoveredDate === day.date,
-                                    'forecast-day-today': day.date === today,
-                                }"
-                                :style="dayStyle(day)"
-                                @mouseenter="hoveredDate = day.date"
-                                @mouseleave="hoveredDate = null"
-                            >
-                                <button
-                                    class="forecast-day-button"
-                                    type="button"
-                                    :disabled="!weekForDay(day)"
-                                    :aria-label="dayLabel(day)"
-                                    :aria-current="
-                                        day.date === today ? 'date' : undefined
-                                    "
-                                    @focus="hoveredDate = day.date"
-                                    @blur="hoveredDate = null"
-                                    @click="selectDay(day)"
-                                >
-                                    <span>{{ day.number }}</span>
-                                    <span
-                                        v-if="weekForDay(day)"
-                                        class="forecast-day-total"
-                                    >
-                                        {{
-                                            compactDollars(
-                                                weekForDay(day)!.total
-                                            )
-                                        }}
-                                    </span>
-                                </button>
-                                <div
-                                    v-if="
-                                        hoveredDate === day.date &&
-                                        weekForDay(day)
-                                    "
-                                    class="forecast-tooltip"
-                                    :class="
-                                        day.column > 3 ? 'right-0' : 'left-0'
-                                    "
-                                >
-                                    <p class="font-medium">
-                                        Week of
-                                        {{
-                                            formatDate(weekForDay(day)!.start)
-                                        }}:
-                                        {{ dollars(weekForDay(day)!.total) }}
-                                    </p>
-                                    <ul class="mt-1">
-                                        <li
-                                            v-for="occurrence in weekForDay(day)!
-                                                .occurrences"
-                                            :key="occurrence.id"
-                                            class="flex justify-between gap-3"
-                                        >
-                                            <span>
-                                                {{
-                                                    formatDate(occurrence.date)
-                                                }}
-                                                {{ occurrence.name }}
-                                            </span>
-                                            <span class="shrink-0">
-                                                {{ dollars(occurrence.amount) }}
-                                            </span>
-                                        </li>
-                                    </ul>
-                                </div>
-                            </div>
-                        </template>
-                    </div>
-                </div>
-
-                <section
-                    v-if="selectedWeek"
-                    class="forecast-card rounded-lg border p-4"
-                    aria-live="polite"
-                >
-                    <h2 class="mb-2 text-lg font-medium">
-                        Week of {{ formatDate(selectedWeek.start) }}:
-                        {{ dollars(selectedWeek.total) }}
-                    </h2>
-                    <ul>
-                        <li
-                            v-for="occurrence in selectedWeek.occurrences"
-                            :key="occurrence.id"
-                            class="flex justify-between gap-3 py-1"
-                        >
-                            <span>
-                                {{ formatDate(occurrence.date) }}
-                                {{ occurrence.name }}
-                            </span>
-                            <span class="shrink-0">
-                                {{ dollars(occurrence.amount) }}
-                            </span>
-                        </li>
-                    </ul>
-                </section>
-            </section>
+            </ForecastCalendar>
 
             <template v-if="view === 'list'">
                 <p v-if="!weeks.length" class="py-8 text-center">
@@ -279,7 +144,7 @@
                             class="flex items-center gap-3 px-4 py-3"
                         >
                             <time class="forecast-muted w-20 shrink-0">
-                                {{ formatDate(occurrence.date) }}
+                                {{ formatForecastDate(occurrence.date) }}
                             </time>
                             <span class="min-w-0 flex-1">{{
                                 occurrence.name
@@ -320,11 +185,13 @@ import type {
 import axios from "axios"
 import { DateTime } from "luxon"
 import { computed, onMounted, ref, watch } from "vue"
+import ForecastCalendar from "./ForecastCalendar.vue"
 import {
     completedOccurrences,
     forecastCalendarStart,
+    forecastISODate,
     forecastOccurrences,
-    forecastWeekStart,
+    formatForecastDate,
     groupForecastByWeek,
     weeklyIncomeOccurrences,
 } from "."
@@ -338,17 +205,13 @@ const view = ref<"list" | "calendar">("list")
 const monthCount = ref(3)
 const completedUpdates = ref<BatchUpdateWithAccounts[]>([])
 const completedUpdatesError = ref(false)
-const hoveredDate = ref<string | null>(null)
-const selectedWeekStart = ref<string | null>(null)
 const weeklyIncomeInput = ref<number | string>("")
 const incomeWeekday = ref<ForecastWeekday>(3)
 const incomeSettingsReady = ref(false)
 const incomeSettingsError = ref("")
 const start = DateTime.now().startOf("day")
-const today = toISODate(start)
 const calendarStart = forecastCalendarStart(start)
 const end = ref(start.plus({ years: 1 }))
-const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 const incomeWeekdays: { label: string; value: ForecastWeekday }[] = [
     { label: "Sunday", value: 7 },
     { label: "Monday", value: 1 },
@@ -389,10 +252,6 @@ const occurrences = computed(() => [
 
 const weeks = computed(() => groupForecastByWeek(occurrences.value))
 
-const weeksByStart = computed(
-    () => new Map(weeks.value.map((week) => [week.start, week]))
-)
-
 const calendarWeeksByStart = computed(
     () =>
         new Map(
@@ -412,124 +271,6 @@ const calendarWeeksByStart = computed(
             ]).map((week) => [week.start, week])
         )
 )
-
-const calendarMonths = computed(() => {
-    const firstMonth = start.startOf("month")
-
-    return Array.from({ length: monthCount.value }, (_, index) => {
-        const monthStart = firstMonth.plus({ months: index })
-        const firstDayOffset = monthStart.weekday % 7
-        const dayCount = monthStart.daysInMonth
-        const cellCount = Math.ceil((firstDayOffset + dayCount) / 7) * 7
-        const days = Array.from({ length: cellCount }, (_, cellIndex) => {
-            const dayNumber = cellIndex - firstDayOffset + 1
-            if (dayNumber < 1 || dayNumber > dayCount) return null
-
-            const date = monthStart.plus({ days: dayNumber - 1 })
-            return {
-                date: toISODate(date),
-                number: date.day,
-                weekStart: forecastWeekStart(toISODate(date)),
-                column: cellIndex % 7,
-            }
-        })
-
-        return {
-            start: toISODate(monthStart),
-            label: monthStart.toLocaleString({
-                month: "long",
-                year: "numeric",
-            }),
-            days,
-        }
-    })
-})
-
-const calendarWeeks = computed(() => {
-    const starts = new Set(
-        calendarMonths.value.flatMap((month) =>
-            month.days.flatMap((day) => (day ? [day.weekStart] : []))
-        )
-    )
-    return [...starts].flatMap((weekStart) => {
-        const week = calendarWeeksByStart.value.get(weekStart)
-        return week ? [week] : []
-    })
-})
-
-const maxWeekMagnitude = computed(() =>
-    Math.max(0, ...calendarWeeks.value.map((week) => Math.abs(week.total)))
-)
-
-const selectedWeek = computed(() =>
-    calendarWeeks.value.find((week) => week.start === selectedWeekStart.value)
-)
-
-function weekForDay(day: { weekStart: string }) {
-    return calendarWeeksByStart.value.get(day.weekStart)
-}
-
-function dayStyle(day: { weekStart: string }) {
-    const week = weekForDay(day)
-    if (!week) return {}
-
-    const magnitude = maxWeekMagnitude.value
-        ? Math.abs(week.total) / maxWeekMagnitude.value
-        : 0
-    const color =
-        week.total > 0
-            ? "22, 163, 74"
-            : week.total < 0
-            ? "220, 38, 38"
-            : "148, 163, 184"
-
-    return {
-        backgroundColor: `rgba(${color}, ${
-            week.total ? 0.12 + magnitude * 0.32 : 0.16
-        })`,
-    }
-}
-
-function dayLabel(day: { date: string; weekStart: string }) {
-    const week = weekForDay(day)
-    const date =
-        day.date === today
-            ? `Today, ${formatDate(day.date)}`
-            : formatDate(day.date)
-    return week
-        ? `${date}. Week of ${formatDate(week.start)}: ${dollars(
-              week.total
-          )}. Select for payment details.`
-        : date
-}
-
-function compactDollars(amount: number) {
-    return new Intl.NumberFormat(undefined, {
-        style: "currency",
-        currency: "USD",
-        notation: "compact",
-        maximumFractionDigits: 1,
-    }).format(amount)
-}
-
-function selectDay(day: { weekStart: string }) {
-    selectedWeekStart.value = day.weekStart
-}
-
-function setMonthCount(months: number) {
-    monthCount.value = months
-    selectedWeekStart.value = null
-}
-
-function formatDate(date: string) {
-    return DateTime.fromISO(date).toLocaleString(DateTime.DATE_MED)
-}
-
-function toISODate(date: DateTime) {
-    const value = date.toISODate()
-    if (!value) throw new Error("Could not format forecast calendar date.")
-    return value
-}
 
 function extendForecast() {
     end.value = end.value.plus({ years: 1 })
@@ -623,8 +364,8 @@ async function loadCompletedUpdates() {
 
 async function fetchCompletedUpdates() {
     const dateRange = JSON.stringify([
-        toISODate(calendarStart),
-        toISODate(end.value),
+        forecastISODate(calendarStart),
+        forecastISODate(end.value),
     ])
     const updates: BatchUpdateWithAccounts[] = []
     let page = 1
@@ -712,90 +453,5 @@ onMounted(async () => {
     background-color: var(--color-background);
     color: var(--color-heading);
     padding: 0.375rem 0.5rem;
-}
-
-.forecast-month {
-    background-color: var(--color-background-soft);
-    border-color: var(--color-border);
-    color: var(--color-heading);
-}
-
-.forecast-calendar-grid {
-    display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 0.25rem;
-}
-
-.forecast-weekdays {
-    margin-bottom: 0.25rem;
-    color: var(--color-text);
-    font-size: 0.75rem;
-    text-align: center;
-}
-
-.forecast-day {
-    min-width: 0;
-    border-color: var(--color-border);
-    color: var(--color-heading);
-}
-
-.forecast-day-active {
-    z-index: 10;
-    border-color: var(--color-border-hover);
-}
-
-.forecast-day-today {
-    border-color: var(--color-border-hover);
-    box-shadow: 0 0 0 2px #3b82f6;
-}
-
-.forecast-day-today .forecast-day-button > span:first-child {
-    font-weight: 700;
-}
-
-.forecast-day-button {
-    display: flex;
-    width: 100%;
-    min-height: 3.25rem;
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: space-between;
-    overflow: hidden;
-    padding: 0.25rem;
-    text-align: left;
-}
-
-.forecast-day-button:disabled {
-    cursor: default;
-}
-
-.forecast-day-total {
-    max-width: 100%;
-    overflow: hidden;
-    font-size: 0.625rem;
-    line-height: 1rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.forecast-tooltip {
-    position: absolute;
-    top: calc(100% + 0.25rem);
-    z-index: 20;
-    width: 16rem;
-    max-width: calc(100vw - 2rem);
-    border: 1px solid var(--color-border);
-    border-radius: 0.5rem;
-    background-color: var(--color-background);
-    color: var(--color-heading);
-    padding: 0.75rem;
-    box-shadow: 0 4px 12px rgb(0 0 0 / 15%);
-    font-size: 0.75rem;
-}
-
-@media (max-width: 640px) {
-    .forecast-tooltip {
-        display: none;
-    }
 }
 </style>
