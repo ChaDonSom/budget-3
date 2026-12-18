@@ -54,3 +54,9 @@ coverage
 *.sln
 *.sw?
 /.phpunit.cache
+# SPA build copied into public/ by the Laravel Cloud build command
+/public/index.html
+/public/assets
+/public/images
+/public/browserconfig.xml
+/public/site.webmanifest

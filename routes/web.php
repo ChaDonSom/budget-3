@@ -16,6 +16,9 @@ use Illuminate\Support\Facades\Route;
 |
 */
 
+// The SPA build is copied into public/ on Laravel Cloud; serve its shell at the root (the router uses hash history).
+Route::get('/', fn () => response()->file(public_path('index.html')));
+
 // TODO:
 /**
  * If you choose to disable Fortify's views and you will be implementing password reset features for your application,
