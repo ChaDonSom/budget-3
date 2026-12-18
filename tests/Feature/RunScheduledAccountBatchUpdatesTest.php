@@ -35,6 +35,7 @@ class RunScheduledAccountBatchUpdatesTest extends TestCase
         $this->assertSame(125, (int) $account->fresh()->amount);
         $this->assertNotNull($due->fresh()->done_at);
         $this->assertNull($future->fresh()->done_at);
+        $this->assertTrue(\DB::table('audits')->where('auditable_id', $account->id)->whereNotNull('batch')->exists());
 
         $next = $due->fresh()->nextRecurrence;
         $this->assertSame(Carbon::parse($today)->addWeeks(2)->format('Y-m-d'), Carbon::parse($next->date)->format('Y-m-d'));

@@ -14,11 +14,11 @@
         "itsgoingd/clockwork": "^5.1",
         "laravel-notification-channels/pusher-push-notifications": "^4.0",
         "laravel/fortify": "^1.25",
-        "laravel/framework": "^11.55",
+        "laravel/framework": "^12.63",
         "laravel/sanctum": "^4.0",
         "laravel/tinker": "^2.10",
         "nesbot/carbon": "^3.0",
-        "owen-it/laravel-auditing": "^13.6",
+        "owen-it/laravel-auditing": "^14.0",
         "pusher/pusher-php-server": "^7.0",
         "pusher/pusher-push-notifications": "^2.0"
     },
